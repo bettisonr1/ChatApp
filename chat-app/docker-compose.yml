@@ -1,0 +1,49 @@
+version: '3.4'
+
+services:
+  chat.app:
+    environment:
+    # defining which ports to expose in the container
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_HTTP_PORTS=8080
+      - ASPNETCORE_HTTPS_PORTS=8081
+    # telling ASP.net where the https self-signed certificate is
+      - ASPNETCORE_Kestrel__Certificates__Default__Path=/https/aspnetapp.pfx
+      - ASPNETCORE_Kestrel__Certificates__Default__Password=password
+      - ConnectionStrings__Database=Host=chat.database;Port=5432;Username=postgres;Password=postgres;Database=chat-app-c-database
+    # open telemetry endpoint
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://chat.app.dashboard:18889
+    image: ${DOCKER_REGISTRY-}chat-app:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+    # mapping container ports to computer ports to interact with it 
+      - 8080:8080
+      - 8081:8081
+    # volume is taken from the locally generated self-signed https certificate
+    volumes: 
+      - ~/.aspnet/https:/https:ro
+    depends_on:
+    - chat.database
+
+  chat.app.dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:latest
+    container_name: dashboard
+    ports:
+     - 18888:18888
+
+  chat.database:
+    image: postgres:latest
+    container_name: chat-app-c-database
+    environment:
+      - POSTGRES_DB=chat-app-c-database
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+     - chatdb-data:/var/lib/postgresql/data
+    ports:
+     - 5432:5432
+    
+volumes:
+  chatdb-data:
